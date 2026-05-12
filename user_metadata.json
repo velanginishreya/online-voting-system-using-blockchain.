@@ -1,0 +1,58 @@
+{
+    "123": {
+        "first_name": "w",
+        "last_name": "w",
+        "dob": "2000-04-04",
+        "email": "e@gmail.com",
+        "mobile": "1234567890",
+        "reg_date": "2026-03-27"
+    },
+    "pent": {
+        "first_name": "karthik",
+        "last_name": "i",
+        "dob": "1999-06-03",
+        "email": "t@gmail.com",
+        "mobile": "8609601408",
+        "reg_date": "2026-03-27"
+    },
+    "76": {
+        "first_name": "r",
+        "last_name": "t",
+        "dob": "2006-08-03",
+        "email": "c@gmail.com",
+        "mobile": "3456789323",
+        "reg_date": "2026-03-27"
+    },
+    "pot": {
+        "first_name": "rt",
+        "last_name": "y",
+        "dob": "2006-09-01",
+        "email": "v@gmail.com",
+        "mobile": "8309601406",
+        "reg_date": "2026-03-29"
+    },
+    "rat": {
+        "first_name": "kushi",
+        "last_name": "kunchawar",
+        "dob": "2005-06-01",
+        "email": "f@gmail.com",
+        "mobile": "1234567876",
+        "reg_date": "2026-03-30"
+    },
+    "mouse": {
+        "first_name": "shreya",
+        "last_name": "marneni",
+        "dob": "2006-06-01",
+        "email": "velangini@gmail.com",
+        "mobile": "8309601806",
+        "reg_date": "2026-03-30"
+    },
+    "23r9": {
+        "first_name": "Nagarani",
+        "last_name": "Kondaboina",
+        "dob": "2005-05-11",
+        "email": "nagaranikondaboina@gmail.com",
+        "mobile": "6304980420",
+        "reg_date": "2026-03-30"
+    }
+}

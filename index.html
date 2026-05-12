@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Secure CPU Voting System</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; text-align: center; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .row { display: flex; justify-content: space-around; margin-top: 20px; }
+        .col { width: 45%; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        video { width: 100%; border-radius: 8px; background: black; }
+        input, select { width: 90%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px; }
+        button { width: 100%; padding: 12px; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; margin-top: 10px; }
+        .btn-reg { background-color: #28a745; }
+        .btn-vote { background-color: #007bff; }
+        button:hover { opacity: 0.9; }
+        #status { margin-top: 20px; padding: 15px; border-radius: 4px; font-weight: bold; display: none; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🗳️ Secure Blockchain Voting System (CPU Optimized)</h2>
+    
+    <div style="max-width: 640px; margin: 0 auto;">
+        <video id="video" autoplay></video>
+        <canvas id="canvas" style="display:none;"></canvas>
+    </div>
+
+    <div class="row">
+        <div class="col">
+            <h3>👤 New Voter Registration</h3>
+            <input type="text" id="reg_id" placeholder="Enter Voter ID (e.g., voter123)">
+            <button class="btn-reg" onclick="register()">Capture Face & Register</button>
+        </div>
+
+        <div class="col">
+            <h3>🗳️ Cast Your Vote</h3>
+            <input type="text" id="vote_id" placeholder="Confirm Voter ID">
+            <select id="candidate">
+                <option value="Candidate A">Candidate A (Blue Party)</option>
+                <option value="Candidate B">Candidate B (Red Party)</option>
+                <option value="Candidate C">Candidate C (Green Party)</option>
+            </select>
+            <button class="btn-vote" onclick="vote()">Verify Face & Vote</button>
+        </div>
+    </div>
+
+    <div id="status"></div>
+</div>
+
+<script>
+    // 1. Setup Webcam
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    
+    navigator.mediaDevices.getUserMedia({ video: true })
+        .then(stream => { video.srcObject = stream; })
+        .catch(err => { console.error("Error accessing webcam:", err); });
+
+    function captureImage() {
+        // Draw current video frame to canvas
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        
+        // Convert to Blob (Binary file)
+        return new Promise(resolve => {
+            canvas.toBlob(resolve, 'image/jpeg');
+        });
+    }
+
+    function showStatus(msg, type) {
+        const el = document.getElementById('status');
+        el.style.display = 'block';
+        el.className = type;
+        el.innerText = msg;
+    }
+
+    async function register() {
+        const id = document.getElementById('reg_id').value;
+        if(!id) return showStatus("Please enter a Voter ID!", "error");
+
+        const imageBlob = await captureImage();
+        const formData = new FormData();
+        formData.append("voter_id", id);
+        formData.append("file", imageBlob, "face.jpg");
+
+        try {
+            const res = await fetch('/register', { method: 'POST', body: formData });
+            const data = await res.json();
+            if(res.ok) showStatus(data.message, "success");
+            else showStatus(data.detail, "error");
+        } catch(e) { showStatus("Connection Error", "error"); }
+    }
+
+    async function vote() {
+        const id = document.getElementById('vote_id').value;
+        const candidate = document.getElementById('candidate').value;
+        if(!id) return showStatus("Please enter your Voter ID!", "error");
+
+        const imageBlob = await captureImage();
+        const formData = new FormData();
+        formData.append("voter_id", id);
+        formData.append("candidate", candidate);
+        formData.append("file", imageBlob, "verify.jpg");
+
+        try {
+            const res = await fetch('/vote', { method: 'POST', body: formData });
+            const data = await res.json();
+            if(res.ok) showStatus(`✅ Success! Vote hashed in Block #${data.block_index}`, "success");
+            else showStatus("❌ " + data.detail, "error");
+        } catch(e) { showStatus("Connection Error", "error"); }
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Secure Voting Booth</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Poppins', sans-serif; background: #2c3e50; height: 100vh; margin: 0; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .booth-container { background: white; width: 900px; height: 600px; border-radius: 20px; display: flex; box-shadow: 0 20px 50px rgba(0,0,0,0.5); overflow: hidden; position: relative; }
+        .sidebar { background: #00204a; color: white; width: 300px; padding: 40px; display: flex; flex-direction: column; justify-content: space-between; }
+        .step { margin-bottom: 30px; opacity: 0.5; display: flex; align-items: center; gap: 15px; transition: 0.3s; }
+        .step.active { opacity: 1; font-weight: bold; transform: translateX(10px); }
+        .step-num { width: 30px; height: 30px; border-radius: 50%; border: 2px solid white; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .step.active .step-num { background: #ffcc00; color: #00204a; border-color: #ffcc00; }
+        .main-area { flex: 1; padding: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+        select { width: 80%; padding: 15px; font-size: 16px; border: 2px solid #eee; border-radius: 8px; margin-bottom: 20px; outline: none; }
+        .camera-box { width: 320px; height: 240px; background: #000; border-radius: 12px; overflow: hidden; border: 3px solid #00204a; box-shadow: 0 5px 15px rgba(0,0,0,0.2); position: relative; }
+        video { width: 100%; height: 100%; object-fit: cover; }
+        .scan-line { position: absolute; width: 100%; height: 2px; background: #00ff00; top: 0; animation: scan 2s infinite; opacity: 0.8; box-shadow: 0 0 10px #00ff00; }
+        @keyframes scan { 0% { top: 0; } 50% { top: 100%; } 100% { top: 0; } }
+        .btn-vote { background: #28a745; color: white; padding: 15px 40px; font-size: 18px; border: none; border-radius: 50px; cursor: pointer; margin-top: 30px; transition: 0.3s; box-shadow: 0 5px 15px rgba(40, 167, 69, 0.3); }
+        .btn-vote:hover { background: #218838; transform: scale(1.05); }
+        .btn-vote:disabled { background: #ccc; cursor: not-allowed; }
+        .loader-overlay { position: absolute; top:0; left:0; width:100%; height:100%; background:rgba(255,255,255,0.95); display:none; flex-direction:column; justify-content:center; align-items:center; z-index: 10; }
+        .spinner { width: 50px; height: 50px; border: 5px solid #f3f3f3; border-top: 5px solid #00204a; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        #canvas { display: none; }
+    </style>
+</head>
+<body>
+    <div class="booth-container">
+        <div class="sidebar">
+            <div><h3 style="margin-top:0;">🗳️ Voting Booth</h3><p style="font-size:12px; opacity:0.8;">Secure Blockchain & Biometric System</p></div>
+            <div>
+                <div class="step active" id="s1"><div class="step-num">1</div> Select Candidate</div>
+                <div class="step" id="s2"><div class="step-num">2</div> Face Verification</div>
+                <div class="step" id="s3"><div class="step-num">3</div> Confirm Vote</div>
+            </div>
+            <div style="font-size:11px; opacity:0.5;">Session ID: <span id="sess-id">...</span></div>
+        </div>
+        <div class="main-area">
+            <h2 id="stage-title">Select Your Candidate</h2>
+            <p id="stage-desc" style="color:#666; margin-bottom:30px;">Choose wisely. Your vote is permanent.</p>
+            
+            <select id="candidate-select" onchange="enableCamera()">
+                <option value="" disabled selected>-- Select from the list --</option>
+            </select>
+
+            <select id="cameraSelect" style="display:none; font-size:12px; padding:8px; margin-bottom:10px; width:320px;"></select>
+
+            <div class="camera-box" id="cam-box" style="display:none;">
+                <video id="video" autoplay muted playsinline></video>
+                <div class="scan-line"></div>
+            </div>
+
+            <button class="btn-vote" id="vote-btn" onclick="castVote()" disabled>
+                <i class="fas fa-fingerprint"></i> Verify & Vote
+            </button>
+            <div class="loader-overlay" id="loader">
+                <div class="spinner"></div>
+                <h3 style="color:#00204a">Processing Biometrics...</h3>
+                <p style="color:#666">Encrypting vote into Blockchain</p>
+            </div>
+        </div>
+    </div>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const voterId = urlParams.get('vid');
+        document.getElementById('sess-id').innerText = Math.random().toString(36).substr(2, 9).toUpperCase();
+
+        // Load Candidates
+        fetch('/api/candidates').then(res => res.json()).then(data => {
+            const sel = document.getElementById('candidate-select');
+            data.forEach(c => { sel.innerHTML += `<option value="${c.name}">${c.name} (${c.party})</option>`; });
+        });
+
+        // Camera Logic
+        const video = document.getElementById('video');
+        const cameraSelect = document.getElementById('cameraSelect');
+        let currentStream = null;
+
+        async function initCameras() {
+            try {
+                await navigator.mediaDevices.getUserMedia({ video: true });
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoInputs = devices.filter(device => device.kind === 'videoinput');
+
+                cameraSelect.innerHTML = '';
+                videoInputs.forEach((device, index) => {
+                    const option = document.createElement('option');
+                    option.value = device.deviceId;
+                    option.text = device.label || `Camera ${index + 1}`;
+                    cameraSelect.appendChild(option);
+                });
+
+                if(videoInputs.length > 0) startSelectedCamera();
+            } catch(e) {
+                console.error("Initialization Error:", e);
+            }
+        }
+
+        async function startSelectedCamera() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+            }
+            const deviceId = cameraSelect.value;
+            const constraints = { video: deviceId ? { deviceId: { exact: deviceId } } : true };
+
+            try {
+                currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = currentStream;
+                await video.play(); 
+            } catch (e) {
+                console.error("Camera Error: ", e);
+            }
+        }
+
+        cameraSelect.addEventListener('change', startSelectedCamera);
+
+        function enableCamera() {
+            document.getElementById('vote-btn').disabled = false;
+            document.getElementById('s1').classList.remove('active');
+            document.getElementById('s2').classList.add('active');
+            document.getElementById('stage-title').innerText = "Look at the Camera";
+            document.getElementById('stage-desc').innerText = "Align your face for biometric authentication.";
+            
+            // Show Camera UI
+            document.getElementById('cam-box').style.display = 'block';
+            document.getElementById('cameraSelect').style.display = 'block';
+            initCameras();
+        }
+
+        async function castVote() {
+            if(!voterId) return Swal.fire('Error', 'Session Expired. Please login again.', 'error');
+            const candidate = document.getElementById('candidate-select').value;
+            if(!candidate) return;
+
+            document.getElementById('loader').style.display = 'flex';
+            document.getElementById('s2').classList.remove('active');
+            document.getElementById('s3').classList.add('active');
+
+            const canvas = document.getElementById('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+
+            canvas.toBlob(async (blob) => {
+                const fd = new FormData();
+                fd.append("voter_id", voterId);
+                fd.append("candidate", candidate);
+                fd.append("file", blob, "verify.jpg");
+
+                try {
+                    const res = await fetch('/vote', { method: 'POST', body: fd });
+                    const data = await res.json();
+                    document.getElementById('loader').style.display = 'none';
+                    if(res.ok) {
+                        Swal.fire({
+                            title: 'Vote Confirmed!',
+                            html: `Your vote has been hashed into <b>Block #${data.block}</b>.`,
+                            icon: 'success',
+                            confirmButtonText: 'Return to Dashboard',
+                            allowOutsideClick: false
+                        }).then(() => { window.location.href = `/voter/dashboard?vid=${voterId}`; });
+                    } else {
+                        Swal.fire('Authentication Failed', data.detail, 'error');
+                    }
+                } catch(e) {
+                    document.getElementById('loader').style.display = 'none';
+                    Swal.fire('System Error', 'Could not connect to the blockchain.', 'error');
+                }
+            }, 'image/jpeg');
+        }
+    </script>
+</body>
+</html>

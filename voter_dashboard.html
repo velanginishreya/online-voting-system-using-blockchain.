@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Voter Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Poppins', sans-serif; background: #f4f6f9; margin: 0; }
+        .navbar { background: #00204a; color: white; padding: 15px 40px; display: flex; justify-content: space-between; align-items: center; }
+        .back-btn { color: white; text-decoration: none; font-size: 14px; background: rgba(255,255,255,0.2); padding: 8px 20px; border-radius: 20px; }
+        
+        .container { max-width: 1000px; margin: 40px auto; padding: 0 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 25px; }
+        
+        .card { background: white; border-radius: 12px; padding: 30px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.05); cursor: pointer; transition: transform 0.3s; border-top: 4px solid transparent; }
+        .card:hover { transform: translateY(-5px); }
+        .icon-box { width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; font-size: 28px; }
+        
+        .c-vote { border-top-color: #007bff; } .c-vote .icon-box { color: #007bff; background: #e6f2ff; }
+        .c-cand { border-top-color: #ffb700; } .c-cand .icon-box { color: #ffb700; background: #fff8e1; }
+        .c-prof { border-top-color: #28a745; } .c-prof .icon-box { color: #28a745; background: #e6f9ec; }
+        .c-card { border-top-color: #6f42c1; } .c-card .icon-box { color: #6f42c1; background: #f2e6ff; }
+
+        /* Hidden Printable ID Card */
+        #printable-id { display: none; width: 400px; border: 2px solid #00204a; padding: 20px; text-align: center; font-family: Arial, sans-serif; margin: 0 auto; background: url('https://www.transparenttextures.com/patterns/cubes.png'); }
+        #printable-id h2 { background: #00204a; color: white; padding: 10px; margin: -20px -20px 20px -20px; }
+        .id-row { display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px dashed #ccc; padding-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div style="font-weight:bold; font-size:20px;">Voter Dashboard</div>
+        <a href="/" class="back-btn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    </nav>
+
+    <div class="container">
+        <h1>Welcome, Voter</h1>
+        <div class="grid">
+            <div class="card c-vote" onclick="goToVote()">
+                <div class="icon-box"><i class="fas fa-vote-yea"></i></div>
+                <h3>Cast Vote</h3>
+                <p>Proceed to booth</p>
+            </div>
+            <div class="card c-cand" onclick="location.href='/p/candidates'">
+                <div class="icon-box"><i class="fas fa-users"></i></div>
+                <h3>Candidates</h3>
+                <p>View Manifestos</p>
+            </div>
+            <div class="card c-prof" onclick="showProfile()">
+                <div class="icon-box"><i class="fas fa-user-circle"></i></div>
+                <h3>My Profile</h3>
+                <p>View Details</p>
+            </div>
+            <div class="card c-card" onclick="printID()">
+                <div class="icon-box"><i class="fas fa-id-badge"></i></div>
+                <h3>Digital ID</h3>
+                <p>Download Card</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="printable-id">
+        <h2>DIGITAL VOTER ID</h2>
+        <div style="font-size:50px; margin-bottom:10px;">👤</div>
+        <div class="id-row"><strong>Name:</strong> <span id="id-name">Loading...</span></div>
+        <div class="id-row"><strong>Voter ID:</strong> <span id="id-vid">Loading...</span></div>
+        <div class="id-row"><strong>DOB:</strong> <span id="id-dob">Loading...</span></div>
+        <div class="id-row"><strong>Status:</strong> <span style="color:green; font-weight:bold;">VERIFIED</span></div>
+        <p style="font-size:10px; margin-top:20px;">Issued by Secure Online Voting System</p>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const vid = urlParams.get('vid');
+
+        function goToVote() {
+            if(vid) location.href = `/p/vote?vid=${vid}`;
+            else location.href = '/p/vote';
+        }
+
+        async function showProfile() {
+            if(!vid) return Swal.fire('Error', 'No Voter ID in session', 'error');
+            
+            const res = await fetch(`/api/voter/profile?voter_id=${vid}`);
+            if(res.ok) {
+                const data = await res.json();
+                Swal.fire({
+                    title: '<strong>My Profile</strong>',
+                    html: `
+                        <p align='left'>
+                        <strong>Name:</strong> ${data.first_name} ${data.last_name}<br>
+                        <strong>ID:</strong> ${vid}<br>
+                        <strong>Email:</strong> ${data.email}<br>
+                        <strong>Registered:</strong> ${data.reg_date}
+                        </p>`,
+                    icon: 'info'
+                });
+            } else {
+                Swal.fire('Error', 'Profile not found', 'error');
+            }
+        }
+
+        async function printID() {
+            if(!vid) return Swal.fire('Error', 'No Voter ID in session', 'error');
+
+            // Fetch data
+            const res = await fetch(`/api/voter/profile?voter_id=${vid}`);
+            if(res.ok) {
+                const data = await res.json();
+                
+                // Fill the hidden ID card
+                document.getElementById('id-name').innerText = data.first_name + " " + data.last_name;
+                document.getElementById('id-vid').innerText = vid;
+                document.getElementById('id-dob').innerText = data.dob;
+
+                // Open print window
+                const printContent = document.getElementById('printable-id').outerHTML;
+                const win = window.open('', '', 'width=500,height=500');
+                win.document.write('<html><head><title>Print ID</title></head><body style="display:flex; justify-content:center; padding-top:50px;">');
+                win.document.write(printContent);
+                win.document.write('<style>#printable-id{display:block !important;}</style>');
+                win.document.write('</body></html>');
+                win.document.close();
+                win.print();
+            }
+        }
+    </script>
+</body>
+</html>
